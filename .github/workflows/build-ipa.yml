@@ -5,18 +5,24 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           submodules: recursive
 
+      - name: Check installed Xcode versions
+        run: |
+          ls -la /Applications
+          xcode-select -p
+          xcodebuild -version || true
+
       - name: Build Telegram IPA
         run: |
           python3 build-system/Make/Make.py \
             --cacheDir="$HOME/telegram-bazel-cache" \
-            generateProject \
+            build \
             --configurationPath=build-system/template_minimal_development_configuration.json \
             --codesigningInformationPath=build-system/fake-codesigning \
             --buildNumber=35507 \
@@ -24,9 +30,12 @@ jobs:
 
       - name: Package IPA
         run: |
+          APP_PATH=$(find . -maxdepth 5 -name "Telegram.app" -type d | head -n 1)
+          echo "Found app: $APP_PATH"
+          test -n "$APP_PATH"
           mkdir -p Payload
-          cp -r bazel-bin/Telegram/Telegram.app Payload/
-          zip -r CustomTelegram.ipa Payload
+          cp -R "$APP_PATH" Payload/
+          zip -rq CustomTelegram.ipa Payload
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
