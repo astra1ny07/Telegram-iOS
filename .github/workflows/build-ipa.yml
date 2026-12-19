@@ -1,0 +1,35 @@
+name: Build Custom iOS IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Build Telegram IPA
+        run: |
+          python3 build-system/Make/Make.py \
+            --cacheDir="$HOME/telegram-bazel-cache" \
+            generateProject \
+            --configurationPath=build-system/template_minimal_development_configuration.json \
+            --codesigningInformationPath=build-system/fake-codesigning \
+            --buildNumber=35507 \
+            --configuration=release_arm64
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -r bazel-bin/Telegram/Telegram.app Payload/
+          zip -r CustomTelegram.ipa Payload
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CustomTelegram-IPA
+          path: CustomTelegram.ipa
